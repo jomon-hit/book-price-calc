@@ -208,7 +208,10 @@
 
   <div class="scan-box">
     <label for="scanInput">バーコードをスキャン(ISBN→価格コードの順、どちらが先でも可)</label>
-    <input id="scanInput" autocomplete="off" autocapitalize="off" placeholder="ここにカーソルを置いてスキャン" />
+    <div style="display:flex; gap:8px;">
+      <input id="scanInput" autocomplete="off" autocapitalize="off" placeholder="ここにカーソルを置いてスキャン" style="flex:1;" />
+      <button id="clearInputBtn" type="button" style="padding:0 14px;">クリア</button>
+    </div>
     <div id="statusLine" class="status-line">ISBN(978/979〜)か価格コード(192〜)をスキャンしてください</div>
     <button class="manual-toggle" id="manualToggleBtn" type="button">バーコードが無い場合は手入力</button>
   </div>
@@ -402,6 +405,20 @@ scanInput.addEventListener('keydown', (e)=>{
     scanInput.value = '';
     if (val) handleBarcode(val);
   }
+});
+
+// スキャナーがEnter(改行)を送ってこない機種向け:数字だけで13桁たまったら自動処理
+scanInput.addEventListener('input', ()=>{
+  const digitsOnly = scanInput.value.replace(/\D/g, '');
+  if (digitsOnly.length >= 13){
+    scanInput.value = '';
+    handleBarcode(digitsOnly.slice(0, 13));
+  }
+});
+
+document.getElementById('clearInputBtn').addEventListener('click', ()=>{
+  scanInput.value = '';
+  focusScanner();
 });
 
 okBtn.addEventListener('click', ()=>{
