@@ -1,0 +1,580 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>レジ前チェック - 書籍購入精算</title>
+<style>
+  :root{
+    --paper:#f3ede1;
+    --paper-line:#d9cdb3;
+    --ink:#2c2a26;
+    --ink-soft:#6b6356;
+    --stamp:#a8362a;
+    --stamp-soft:#c7867d;
+    --ok:#3f6b4f;
+    --ok-bg:#e3ead9;
+  }
+  *{box-sizing:border-box;}
+  body{
+    margin:0;
+    font-family:"Hiragino Sans","Yu Gothic",sans-serif;
+    background:
+      repeating-linear-gradient(var(--paper-line) 0 1px, transparent 1px 32px),
+      var(--paper);
+    color:var(--ink);
+    min-height:100vh;
+    padding-bottom:40px;
+  }
+  header{
+    padding:18px 16px 10px;
+    border-bottom:2px solid var(--ink);
+    display:flex;
+    align-items:baseline;
+    justify-content:space-between;
+  }
+  header h1{
+    font-size:18px;
+    margin:0;
+    letter-spacing:.04em;
+  }
+  header .sub{
+    font-size:11px;
+    color:var(--ink-soft);
+    font-family:"SF Mono",monospace;
+  }
+  .wrap{ max-width:520px; margin:0 auto; padding:14px; }
+
+  .scan-box{
+    background:#fff;
+    border:1px solid var(--ink);
+    border-radius:2px;
+    padding:14px;
+    margin-bottom:14px;
+    box-shadow:3px 3px 0 var(--paper-line);
+  }
+  .scan-box label{
+    display:block;
+    font-size:11px;
+    color:var(--ink-soft);
+    margin-bottom:6px;
+    font-family:"SF Mono",monospace;
+    letter-spacing:.05em;
+  }
+  #scanInput{
+    width:100%;
+    font-size:18px;
+    font-family:"SF Mono",monospace;
+    padding:10px;
+    border:1px solid var(--ink);
+    border-radius:2px;
+    background:#fffef9;
+    letter-spacing:.05em;
+  }
+  #scanInput:focus{ outline:2px solid var(--stamp); outline-offset:1px; }
+
+  .status-line{
+    margin-top:10px;
+    font-size:13px;
+    color:var(--ink-soft);
+    min-height:18px;
+  }
+  .status-line.warn{ color:var(--stamp); font-weight:bold; }
+
+  .card{
+    background:#fffef9;
+    border:1px solid var(--ink);
+    border-radius:2px;
+    padding:16px;
+    margin-bottom:14px;
+    box-shadow:3px 3px 0 var(--paper-line);
+  }
+  .card h2{
+    font-size:13px;
+    margin:0 0 12px;
+    color:var(--ink-soft);
+    font-family:"SF Mono",monospace;
+    border-bottom:1px dashed var(--paper-line);
+    padding-bottom:8px;
+  }
+  .field{ margin-bottom:10px; }
+  .field label{
+    display:block;
+    font-size:11px;
+    color:var(--ink-soft);
+    margin-bottom:3px;
+  }
+  .field input{
+    width:100%;
+    font-size:16px;
+    padding:8px;
+    border:1px solid #b8ad94;
+    border-radius:2px;
+    background:#fff;
+  }
+  .row2{ display:flex; gap:10px; }
+  .row2 .field{ flex:1; }
+  .ccode-note{ font-size:11px; color:var(--ink-soft); margin-top:2px;}
+
+  .btn-row{ display:flex; gap:10px; margin-top:14px; }
+  button{
+    font-family:inherit;
+    font-size:15px;
+    padding:11px 14px;
+    border-radius:2px;
+    border:1px solid var(--ink);
+    background:#fff;
+    cursor:pointer;
+  }
+  button.primary{
+    background:var(--ok);
+    color:#fff;
+    border-color:var(--ok);
+    flex:1.4;
+    font-weight:bold;
+  }
+  button.secondary{ flex:1; color:var(--ink-soft); }
+  button.danger{ color:var(--stamp); border-color:var(--stamp-soft); }
+  button:disabled{ opacity:.4; cursor:not-allowed; }
+  button:active{ transform:translateY(1px); }
+
+  .manual-toggle{
+    font-size:12px;
+    color:var(--ink-soft);
+    text-decoration:underline;
+    background:none;
+    border:none;
+    padding:0;
+    margin-top:8px;
+  }
+
+  .total-box{
+    background:var(--ink);
+    color:var(--paper);
+    border-radius:2px;
+    padding:18px;
+    margin-bottom:14px;
+    display:flex;
+    justify-content:space-between;
+    align-items:flex-end;
+  }
+  .total-box .count{ font-size:13px; opacity:.8; }
+  .total-box .yen{ font-size:30px; font-weight:bold; font-family:"SF Mono",monospace; }
+  .total-box .yen small{ font-size:14px; font-weight:normal; }
+
+  ul.list{ list-style:none; margin:0; padding:0; }
+  ul.list li{
+    display:flex;
+    justify-content:space-between;
+    align-items:center;
+    padding:10px 4px;
+    border-bottom:1px dashed var(--paper-line);
+    font-size:14px;
+    gap:8px;
+  }
+  ul.list li .ttl{ flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  ul.list li .pr{ font-family:"SF Mono",monospace; white-space:nowrap; }
+  ul.list li button{
+    padding:4px 8px;
+    font-size:12px;
+    color:var(--stamp);
+    border-color:var(--stamp-soft);
+  }
+  .empty{ color:var(--ink-soft); font-size:13px; text-align:center; padding:20px 0; }
+
+  .pill{
+    display:inline-block;
+    font-size:10px;
+    padding:2px 7px;
+    border-radius:10px;
+    background:var(--ok-bg);
+    color:var(--ok);
+    font-family:"SF Mono",monospace;
+    margin-left:6px;
+  }
+  .footer-actions{ text-align:center; margin-top:18px; display:flex; gap:10px; justify-content:center; }
+  .footer-actions button{ font-size:12px; color:var(--ink-soft); }
+  .footer-actions #exportCsvBtn{ color:var(--ok); border-color:var(--ok); }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>レジ前チェック</h1>
+  <div class="sub">書籍価格バーコード照合</div>
+</header>
+
+<div class="wrap">
+
+  <div class="scan-box">
+    <label for="scanInput">バーコードをスキャン(ISBN→価格コードの順、どちらが先でも可)</label>
+    <input id="scanInput" autocomplete="off" autocapitalize="off" placeholder="ここにカーソルを置いてスキャン" />
+    <div id="statusLine" class="status-line">ISBN(978/979〜)か価格コード(192〜)をスキャンしてください</div>
+    <button class="manual-toggle" id="manualToggleBtn" type="button">バーコードが無い場合は手入力</button>
+  </div>
+
+  <div class="card" id="confirmCard" style="display:none;">
+    <h2>確定前チェック ― 目視で確認してください</h2>
+
+    <div class="field">
+      <label>書名</label>
+      <input id="fTitle" type="text" placeholder="(未取得)" />
+    </div>
+
+    <div class="row2">
+      <div class="field">
+        <label>本体価格(税抜)</label>
+        <input id="fExcl" type="number" inputmode="numeric" />
+      </div>
+      <div class="field">
+        <label>税込価格</label>
+        <input id="fIncl" type="number" inputmode="numeric" />
+      </div>
+    </div>
+    <div class="ccode-note" id="cCodeNote"></div>
+
+    <div class="btn-row">
+      <button class="secondary" id="redoBtn" type="button">やり直し(再スキャン)</button>
+      <button class="primary" id="okBtn" type="button">OK ・ この内容で確定</button>
+    </div>
+  </div>
+
+  <div class="card" id="manualCard" style="display:none;">
+    <h2>手入力で追加</h2>
+    <div class="field">
+      <label>書名</label>
+      <input id="mTitle" type="text" placeholder="書名を入力" />
+    </div>
+    <div class="row2">
+      <div class="field">
+        <label>本体価格(税抜)</label>
+        <input id="mExcl" type="number" inputmode="numeric" placeholder="例: 2000" />
+      </div>
+      <div class="field">
+        <label>税込価格</label>
+        <input id="mIncl" type="number" inputmode="numeric" placeholder="自動計算可" />
+      </div>
+    </div>
+    <div class="btn-row">
+      <button class="secondary" id="manualCancelBtn" type="button">キャンセル</button>
+      <button class="primary" id="manualNextBtn" type="button">確認画面へ</button>
+    </div>
+  </div>
+
+  <div class="total-box">
+    <div class="count" id="countLine">0 冊</div>
+    <div class="yen"><small>合計(税込)</small><br>¥<span id="totalYen">0</span></div>
+  </div>
+
+  <div class="card">
+    <h2>確定済みリスト</h2>
+    <ul class="list" id="bookList"></ul>
+    <div class="empty" id="emptyMsg">まだ確定した本はありません</div>
+  </div>
+
+  <div class="footer-actions">
+    <button id="exportCsvBtn" type="button">CSVで出力</button>
+    <button id="clearAllBtn" type="button">セッションを全てクリア</button>
+  </div>
+</div>
+
+<script>
+const STORAGE_KEY = 'book-price-check-session-v1';
+
+let buffer = '';
+let pending = { isbn:null, title:null, cCode:null, excl:null, incl:null, fromManual:false };
+let confirmed = [];
+
+const scanInput = document.getElementById('scanInput');
+const statusLine = document.getElementById('statusLine');
+const confirmCard = document.getElementById('confirmCard');
+const manualCard = document.getElementById('manualCard');
+const fTitle = document.getElementById('fTitle');
+const fExcl = document.getElementById('fExcl');
+const fIncl = document.getElementById('fIncl');
+const cCodeNote = document.getElementById('cCodeNote');
+const okBtn = document.getElementById('okBtn');
+const redoBtn = document.getElementById('redoBtn');
+const bookList = document.getElementById('bookList');
+const emptyMsg = document.getElementById('emptyMsg');
+const countLine = document.getElementById('countLine');
+const totalYen = document.getElementById('totalYen');
+
+function focusScanner(){ scanInput.focus(); }
+focusScanner();
+document.addEventListener('click', (e)=>{
+  if (e.target.tagName !== 'INPUT' && e.target.tagName !== 'BUTTON') focusScanner();
+});
+
+function setStatus(msg, warn){
+  statusLine.textContent = msg;
+  statusLine.className = 'status-line' + (warn ? ' warn' : '');
+}
+
+function calcIncl(excl){
+  return Math.floor(excl * 1.1); // 端数切り捨て。実際の帯の税込表示と異なる場合は手修正してください
+}
+
+async function fetchTitle(isbn){
+  try{
+    const r = await fetch('https://api.openbd.jp/v1/get?isbn=' + encodeURIComponent(isbn));
+    const data = await r.json();
+    if (data && data[0] && data[0].summary && data[0].summary.title){
+      return data[0].summary.title;
+    }
+  }catch(e){}
+  try{
+    const r2 = await fetch('https://www.googleapis.com/books/v1/volumes?q=isbn:' + encodeURIComponent(isbn));
+    const data2 = await r2.json();
+    if (data2 && data2.items && data2.items[0] && data2.items[0].volumeInfo && data2.items[0].volumeInfo.title){
+      return data2.items[0].volumeInfo.title;
+    }
+  }catch(e){}
+  return null;
+}
+
+function showConfirmCard(){
+  manualCard.style.display = 'none';
+  confirmCard.style.display = 'block';
+  fTitle.value = pending.title || '';
+  fExcl.value = pending.excl != null ? pending.excl : '';
+  fIncl.value = pending.incl != null ? pending.incl : '';
+  cCodeNote.textContent = pending.cCode
+    ? ('価格バーコードのCコード: ' + pending.cCode + (pending.isbn ? (' ／ ISBN: ' + pending.isbn) : ''))
+    : (pending.isbn ? ('ISBN: ' + pending.isbn + ' ／ 価格バーコード未スキャン(手修正可)') : '');
+}
+
+function resetPending(){
+  pending = { isbn:null, title:null, cCode:null, excl:null, incl:null, fromManual:false };
+  confirmCard.style.display = 'none';
+  setStatus('ISBN(978/979〜)か価格コード(192〜)をスキャンしてください', false);
+  buffer = '';
+  scanInput.value = '';
+  focusScanner();
+}
+
+async function handleBarcode(code){
+  code = code.trim();
+  if (!/^\d{13}$/.test(code)){
+    setStatus('13桁のバーコードとして認識できません: "' + code + '"', true);
+    return;
+  }
+  if (code.startsWith('978') || code.startsWith('979')){
+    pending.isbn = code;
+    setStatus('ISBN ' + code + ' ― 書名を照会中…', false);
+    confirmCard.style.display = 'block';
+    fTitle.value = '(照会中…)';
+    fExcl.value = pending.excl != null ? pending.excl : '';
+    fIncl.value = pending.incl != null ? pending.incl : '';
+    cCodeNote.textContent = 'ISBN: ' + code;
+    const title = await fetchTitle(code);
+    pending.title = title;
+    if (title){
+      setStatus('書名を取得しました。価格バーコード(192〜)もスキャンしてください', false);
+    } else {
+      setStatus('書名が見つかりませんでした。手入力してください', true);
+    }
+    showConfirmCard();
+    return;
+  }
+  if (code.startsWith('192')){
+    const cCode = code.substr(3,4);
+    const priceDigits = code.substr(7,5);
+    const excl = parseInt(priceDigits, 10);
+    if (isNaN(excl)){
+      setStatus('価格コードの解析に失敗しました: ' + code, true);
+      return;
+    }
+    pending.cCode = cCode;
+    pending.excl = excl;
+    pending.incl = calcIncl(excl);
+    setStatus(pending.isbn ? '価格を取得しました。内容を確認してください' : 'ISBNも続けてスキャンしてください(任意・書名取得用)', false);
+    showConfirmCard();
+    return;
+  }
+  setStatus('未対応のバーコード形式です(978/979/192で始まる13桁が必要): ' + code, true);
+}
+
+scanInput.addEventListener('keydown', (e)=>{
+  if (e.key === 'Enter'){
+    e.preventDefault();
+    const val = scanInput.value;
+    scanInput.value = '';
+    if (val) handleBarcode(val);
+  }
+});
+
+okBtn.addEventListener('click', ()=>{
+  const title = fTitle.value.trim() || '(書名未入力)';
+  const excl = parseInt(fExcl.value, 10);
+  const incl = parseInt(fIncl.value, 10);
+  if (isNaN(incl) || incl <= 0){
+    setStatus('税込価格を正しく入力してください', true);
+    return;
+  }
+  confirmed.push({
+    title,
+    excl: isNaN(excl) ? null : excl,
+    incl,
+    isbn: pending.isbn || null,
+    ts: Date.now()
+  });
+  saveSession();
+  renderList();
+  resetPending();
+});
+
+redoBtn.addEventListener('click', ()=>{
+  resetPending();
+});
+
+// manual entry
+const manualToggleBtn = document.getElementById('manualToggleBtn');
+const manualCancelBtn = document.getElementById('manualCancelBtn');
+const manualNextBtn = document.getElementById('manualNextBtn');
+const mTitle = document.getElementById('mTitle');
+const mExcl = document.getElementById('mExcl');
+const mIncl = document.getElementById('mIncl');
+
+manualToggleBtn.addEventListener('click', ()=>{
+  confirmCard.style.display = 'none';
+  manualCard.style.display = 'block';
+  mTitle.value = ''; mExcl.value=''; mIncl.value='';
+  mTitle.focus();
+});
+manualCancelBtn.addEventListener('click', ()=>{
+  manualCard.style.display = 'none';
+  focusScanner();
+});
+mExcl.addEventListener('input', ()=>{
+  const v = parseInt(mExcl.value, 10);
+  if (!isNaN(v) && !mIncl.dataset.touched){
+    mIncl.value = calcIncl(v);
+  }
+});
+mIncl.addEventListener('input', ()=>{ mIncl.dataset.touched = '1'; });
+manualNextBtn.addEventListener('click', ()=>{
+  pending = {
+    isbn:null,
+    title: mTitle.value.trim() || '(手入力)',
+    cCode:null,
+    excl: parseInt(mExcl.value,10) || null,
+    incl: parseInt(mIncl.value,10) || null,
+    fromManual:true
+  };
+  manualCard.style.display = 'none';
+  showConfirmCard();
+  setStatus('内容を確認して OK を押してください', false);
+});
+
+function renderList(){
+  bookList.innerHTML = '';
+  if (confirmed.length === 0){
+    emptyMsg.style.display = 'block';
+  } else {
+    emptyMsg.style.display = 'none';
+    confirmed.slice().reverse().forEach((b)=>{
+      const idx = confirmed.indexOf(b);
+      const li = document.createElement('li');
+      li.innerHTML = '<span class="ttl">' + escapeHtml(b.title) + '</span>' +
+        '<span class="pr">¥' + b.incl.toLocaleString() + '</span>' +
+        '<button data-idx="' + idx + '" class="delBtn" type="button">削除</button>';
+      bookList.appendChild(li);
+    });
+    bookList.querySelectorAll('.delBtn').forEach(btn=>{
+      btn.addEventListener('click', ()=>{
+        const i = parseInt(btn.dataset.idx, 10);
+        confirmed.splice(i,1);
+        saveSession();
+        renderList();
+      });
+    });
+  }
+  const count = confirmed.length;
+  const total = confirmed.reduce((s,b)=>s+b.incl, 0);
+  countLine.textContent = count + ' 冊';
+  totalYen.textContent = total.toLocaleString();
+}
+
+function escapeHtml(s){
+  return s.replace(/[&<>"']/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+}
+
+function exportCsv(){
+  if (confirmed.length === 0){
+    alert('確定済みの本がありません');
+    return;
+  }
+  const header = ['書名','ISBN','本体価格(税抜)','税込価格','確定日時'];
+  const rows = confirmed.map(b=>{
+    const dt = new Date(b.ts);
+    const dtStr = dt.getFullYear() + '/' + String(dt.getMonth()+1).padStart(2,'0') + '/' + String(dt.getDate()).padStart(2,'0') +
+      ' ' + String(dt.getHours()).padStart(2,'0') + ':' + String(dt.getMinutes()).padStart(2,'0');
+    return [
+      b.title,
+      b.isbn || '',
+      b.excl != null ? b.excl : '',
+      b.incl,
+      dtStr
+    ];
+  });
+  const total = confirmed.reduce((s,b)=>s+b.incl,0);
+  rows.push(['合計', '', '', total, '']);
+
+  const csvLines = [header, ...rows].map(row =>
+    row.map(field => {
+      const s = String(field);
+      if (s.includes(',') || s.includes('"') || s.includes('\n')){
+        return '"' + s.replace(/"/g,'""') + '"';
+      }
+      return s;
+    }).join(',')
+  );
+  // BOM付きでExcelでも文字化けしないように
+  const csvContent = '\uFEFF' + csvLines.join('\r\n');
+  const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  const now = new Date();
+  const fname = '書籍購入リスト_' + now.getFullYear() + String(now.getMonth()+1).padStart(2,'0') + String(now.getDate()).padStart(2,'0') +
+    '_' + String(now.getHours()).padStart(2,'0') + String(now.getMinutes()).padStart(2,'0') + '.csv';
+  a.href = url;
+  a.download = fname;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  URL.revokeObjectURL(url);
+}
+document.getElementById('exportCsvBtn').addEventListener('click', exportCsv);
+
+document.getElementById('clearAllBtn').addEventListener('click', ()=>{
+  if (confirm('確定済みリストと合計を全て消去します。よろしいですか?')){
+    confirmed = [];
+    saveSession();
+    renderList();
+    resetPending();
+  }
+});
+
+async function saveSession(){
+  try{
+    if (window.storage){
+      await window.storage.set('session', JSON.stringify(confirmed), false);
+    }
+  }catch(e){ /* storage optional, ignore failures */ }
+}
+async function loadSession(){
+  try{
+    if (window.storage){
+      const r = await window.storage.get('session', false);
+      if (r && r.value){
+        confirmed = JSON.parse(r.value);
+      }
+    }
+  }catch(e){ /* no saved session yet */ }
+  renderList();
+}
+loadSession();
+</script>
+</body>
+</html>
